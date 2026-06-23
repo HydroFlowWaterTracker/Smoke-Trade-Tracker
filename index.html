@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Reciprocity Tracker</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: system-ui, Arial;
+        background: #0b0c10;
+        color: #eaeaea;
+        display: flex;
+        justify-content: center;
+    }
+
+    .container {
+        width: 100%;
+        max-width: 850px;
+        padding: 20px;
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 5px;
+    }
+
+    .sub {
+        text-align: center;
+        opacity: 0.6;
+        font-size: 13px;
+        margin-bottom: 20px;
+    }
+
+    .card {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 16px;
+        padding: 15px;
+        margin-bottom: 12px;
+    }
+
+    .buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    button {
+        padding: 18px;
+        border: none;
+        border-radius: 12px;
+        font-weight: bold;
+        cursor: pointer;
+        font-size: 15px;
+    }
+
+    .you { background: #ff4d4d; color: white; }
+    .her { background: #4caf50; color: white; }
+
+    .stats {
+        display: flex;
+        justify-content: space-between;
+        font-size: 15px;
+    }
+
+    .balance {
+        text-align: center;
+        font-size: 30px;
+        margin-top: 10px;
+        font-weight: bold;
+    }
+
+    .good { color: #4caf50; }
+    .bad { color: #ff4d4d; }
+    .neutral { color: #aaa; }
+
+    .advice {
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 10px;
+        font-size: 14px;
+        background: rgba(255,255,255,0.04);
+        border: 1px solid rgba(255,255,255,0.06);
+        min-height: 40px;
+        line-height: 1.4;
+    }
+
+    .history {
+        max-height: 260px;
+        overflow-y: auto;
+    }
+
+    .entry {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px;
+        font-size: 13px;
+        border-bottom: 1px solid rgba(255,255,255,0.06);
+        align-items: center;
+    }
+
+    .tag {
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        margin-right: 10px;
+    }
+
+    .tag.you { background: rgba(255,77,77,0.2); color: #ff4d4d; }
+    .tag.her { background: rgba(76,175,80,0.2); color: #4caf50; }
+
+    .left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .del {
+        background: transparent;
+        border: 1px solid #333;
+        color: #ff4d4d;
+        padding: 4px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Smart Reciprocity Tracker</h1>
+<div class="sub">Simple balance + tracking system</div>
+
+<div class="card">
+    <div class="buttons">
+        <button class="you" onclick="add('you')">I smoked her out</button>
+        <button class="her" onclick="add('her')">She smoked me out</button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="stats">
+        <div>You: <span id="you">0</span></div>
+        <div>Her: <span id="her">0</span></div>
+    </div>
+
+    <div id="balance" class="balance">0</div>
+    <div id="advice" class="advice"></div>
+</div>
+
+<div class="card history" id="history"></div>
+
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("rt_data")) || [];
+
+/* ADD ENTRY */
+function add(type) {
+    data.push({
+        type,
+        time: new Date().toLocaleString()
+    });
+
+    save();
+    render();
+}
+
+/* DELETE ENTRY */
+function remove(i) {
+    data.splice(i, 1);
+    save();
+    render();
+}
+
+/* SAVE */
+function save() {
+    localStorage.setItem("rt_data", JSON.stringify(data));
+}
+
+/* STATS */
+function getStats() {
+    let you = 0, her = 0;
+
+    for (let i = 0; i < data.length; i++) {
+        if (data[i].type === "you") you++;
+        else her++;
+    }
+
+    return {
+        you,
+        her,
+        balance: you - her
+    };
+}
+
+/* ADVICE ENGINE */
+function advice(b) {
+    if (b >= -1 && b <= 1) return "Balanced pattern. No action needed.";
+    if (b >= 3 && b < 6) return "You are giving more. Consider slowing down.";
+    if (b >= 6) return "High imbalance. Pause sharing for now.";
+    if (b <= -3) return "You are receiving more. Stay aware of balance.";
+    return "Tracking...";
+}
+
+/* RENDER */
+function render() {
+    const { you, her, balance } = getStats();
+
+    document.getElementById("you").innerText = you;
+    document.getElementById("her").innerText = her;
+
+    const bal = document.getElementById("balance");
+    bal.innerText = balance;
+
+    bal.className =
+        "balance " +
+        (balance >= 3 ? "bad" : balance <= -3 ? "good" : "neutral");
+
+    document.getElementById("advice").innerText = advice(balance);
+
+    let html = "";
+
+    for (let i = data.length - 1; i >= 0; i--) {
+        const e = data[i];
+
+        html += `
+            <div class="entry">
+                <div class="left">
+                    <span class="tag ${e.type}">
+                        ${e.type === "you" ? "You" : "Her"}
+                    </span>
+                    <div>${e.time}</div>
+                </div>
+
+                <button class="del" onclick="remove(${i})">delete</button>
+            </div>
+        `;
+    }
+
+    document.getElementById("history").innerHTML = html;
+}
+
+render();
+</script>
+
+</body>
+</html>
